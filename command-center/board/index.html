@@ -1,12 +1,953 @@
 <title>Command Center</title>
 <meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap">
 <style>
-  :root { --bg:#f3f5f4; --fg:#16201d; --muted:#5b6964; }
-  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#0f1513; --fg:#e6ecea; --muted:#93a19c; color-scheme: dark } }
-  :root[data-theme="dark"] { --bg:#0f1513; --fg:#e6ecea; --muted:#93a19c; color-scheme: dark }
-  body { background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, sans-serif;
-         padding-block: 32px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
-  p { color: var(--muted); max-width: 60ch; }
+  /* Layout: one column of lanes read top to bottom on a phone (Needs you, Working, Ready, Done),
+     then projects and the day's activity. Desktop keeps the same column, centred at 760px. */
+  :root {
+    --bg: #edf0ee; --surface: #ffffff; --raised: #f5f7f6; --ink: #15201d; --muted: #586561; --line: #d2d9d5;
+    --accent: #0b5d64; --accent-ink: #ffffff; --accent-soft: #dcebeb;
+    --need: #9c4f00; --need-soft: #fbeedd;
+    --work: #1b5a9e; --work-soft: #e0ebf8;
+    --ok: #1a7041; --ok-soft: #dff1e6;
+    --bad: #a8271f; --bad-soft: #fbe4e1;
+    --idea: #5d4396; --idea-soft: #ebe5f6;
+    --font-display: "Barlow Semi Condensed", "Arial Narrow", system-ui, sans-serif;
+    --font-text: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0d1312; --surface: #151d1b; --raised: #1b2523; --ink: #e6ecea; --muted: #9aa8a3; --line: #2b3734;
+      --accent: #5cc3ca; --accent-ink: #04201f; --accent-soft: #12302f;
+      --need: #f0a04a; --need-soft: #33240f;
+      --work: #7eb2ec; --work-soft: #132538;
+      --ok: #6cc893; --ok-soft: #11291c;
+      --bad: #f29086; --bad-soft: #361614;
+      --idea: #b9a2e8; --idea-soft: #231b38;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0d1312; --surface: #151d1b; --raised: #1b2523; --ink: #e6ecea; --muted: #9aa8a3; --line: #2b3734;
+    --accent: #5cc3ca; --accent-ink: #04201f; --accent-soft: #12302f;
+    --need: #f0a04a; --need-soft: #33240f;
+    --work: #7eb2ec; --work-soft: #132538;
+    --ok: #6cc893; --ok-soft: #11291c;
+    --bad: #f29086; --bad-soft: #361614;
+    --idea: #b9a2e8; --idea-soft: #231b38;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg); color: var(--ink);
+    font: 400 15px/1.5 var(--font-text);
+    padding-block: 20px 56px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .wrap { max-width: 760px; margin-inline: auto; display: flex; flex-direction: column; gap: 22px; }
+  h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
+  h1 { font-size: 30px; font-weight: 700; letter-spacing: 0.01em; line-height: 1.1; }
+  h2 { font-size: 19px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+  h3 { font-size: 18px; font-weight: 600; line-height: 1.25; }
+  p { margin: 0; }
+  a { color: var(--accent); }
+  .mono { font-family: var(--font-mono); font-size: 12.5px; }
+  .muted { color: var(--muted); }
+
+  .top { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: flex-end; justify-content: space-between; }
+  .top .brand { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .pulse { color: var(--muted); font-size: 13.5px; }
+  .pulse b { color: var(--ink); font-weight: 600; }
+
+  button, select, input, textarea { font: inherit; color: inherit; }
+  .btn {
+    min-height: 40px; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--surface); cursor: pointer; font-weight: 500; line-height: 1.2;
+  }
+  .btn:hover { border-color: var(--muted); }
+  .btn:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, summary:focus-visible, .chip:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 2px;
+  }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn.quiet { background: transparent; border-color: transparent; color: var(--muted); padding-inline: 8px; }
+  .btn.quiet:hover { color: var(--ink); border-color: var(--line); }
+  .btn[disabled] { opacity: 0.55; cursor: default; }
+
+  .notice { border: 1px solid var(--line); background: var(--raised); border-radius: 10px; padding: 12px 14px; }
+  .notice.warn { border-color: var(--need); background: var(--need-soft); }
+
+  .startbar {
+    display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; justify-content: space-between;
+    background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 10px; padding: 12px 14px;
+  }
+  .startbar p { min-width: 0; flex: 1 1 220px; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    min-height: 34px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line);
+    background: var(--surface); cursor: pointer; font-size: 13.5px; font-weight: 500;
+  }
+  .chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .chip .n { font-family: var(--font-mono); font-size: 12px; opacity: 0.75; margin-left: 4px; }
+
+  .lane { display: flex; flex-direction: column; gap: 10px; }
+  .lane-head { display: flex; align-items: center; gap: 9px; }
+  .dot { width: 11px; height: 11px; border-radius: 2px; background: var(--muted); flex: none; }
+  .lane[data-lane="inbox"] .dot { background: var(--need); }
+  .lane[data-lane="working"] .dot { background: var(--work); }
+  .lane[data-lane="ready"] .dot { background: var(--accent); }
+  .lane[data-lane="done"] .dot { background: var(--ok); }
+  .count { font-family: var(--font-mono); font-size: 13px; color: var(--muted); }
+  .list { display: flex; flex-direction: column; gap: 10px; }
+  .empty { color: var(--muted); padding: 4px 0 2px; }
+
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .card-meta { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 12.5px; color: var(--muted); }
+  .tag { font-family: var(--font-display); font-weight: 600; font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink); }
+  .pill { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--raised); color: var(--muted); white-space: nowrap; }
+  .pill.need { background: var(--need-soft); color: var(--need); }
+  .pill.work { background: var(--work-soft); color: var(--work); }
+  .pill.ok { background: var(--ok-soft); color: var(--ok); }
+  .pill.bad { background: var(--bad-soft); color: var(--bad); }
+  .pill.idea { background: var(--idea-soft); color: var(--idea); }
+  .when { margin-left: auto; font-family: var(--font-mono); font-size: 12px; }
+  .body-text { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 68ch; }
+  .body-text.clamp { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+  .label { font-family: var(--font-display); font-size: 12.5px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+  .ask { background: var(--need-soft); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+  .ask .label { color: var(--need); }
+  .ask.bad { background: var(--bad-soft); } .ask.bad .label { color: var(--bad); }
+  .links { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13.5px; }
+  .links a { overflow-wrap: anywhere; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .field > span { font-size: 13px; font-weight: 500; color: var(--muted); }
+  input[type="text"], textarea, select {
+    width: 100%; min-height: 40px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--ink);
+  }
+  textarea { min-height: 88px; resize: vertical; line-height: 1.45; }
+  .form { display: flex; flex-direction: column; gap: 12px; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; }
+  .row > .field { flex: 1 1 200px; }
+
+  details.block { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+  details.block > summary { cursor: pointer; padding: 12px 14px; font-weight: 600; list-style-position: inside; border-radius: 10px; }
+  details.block > .inner { padding: 4px 14px 14px; display: flex; flex-direction: column; gap: 12px; }
+
+  .project { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+  .project-head { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+  .project-head h3 { min-width: 0; overflow-wrap: anywhere; }
+  .kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 12px; font-size: 13.5px; }
+  .kv dt { color: var(--muted); } .kv dd { margin: 0; overflow-wrap: anywhere; }
+
+  .note { border-top: 1px solid var(--line); padding-top: 9px; display: flex; flex-direction: column; gap: 4px; }
+  .note-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+  .note-head b { min-width: 0; overflow-wrap: anywhere; }
+  .panel { background: var(--raised); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+  .copybox { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13.5px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; max-height: 260px; overflow-y: auto; user-select: all; -webkit-user-select: all; }
+  .logline { display: flex; gap: 10px; font-size: 13px; padding: 5px 0; border-top: 1px solid var(--line); }
+  .logline:first-child { border-top: 0; }
+  .logline time { font-family: var(--font-mono); font-size: 12px; color: var(--muted); flex: none; font-variant-numeric: tabular-nums; }
+  .logline span { min-width: 0; overflow-wrap: anywhere; }
+
+  .toast {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; justify-content: center;
+    padding: 0 max(16px, env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+    pointer-events: none;
+  }
+  .toast > div { background: var(--ink); color: var(--bg); border-radius: 10px; padding: 11px 15px; max-width: 520px; font-weight: 500; pointer-events: auto; }
+  .toast.bad > div { background: var(--bad); color: #fff; }
+  .how { color: var(--muted); font-size: 13.5px; max-width: 66ch; display: flex; flex-direction: column; gap: 6px; }
+  @media (prefers-reduced-motion: no-preference) { .btn, .chip { transition: border-color .12s, filter .12s; } }
 </style>
-<h1>Command Center</h1>
-<p>The board is being set up. This page will show your projects, the tasks waiting on you, and what the workers are doing.</p>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <h1>Command Center</h1>
+      <p class="pulse" id="pulse">Loading your board…</p>
+    </div>
+    <button class="btn" id="pauseBtn" type="button" hidden>Pause all</button>
+  </header>
+
+  <div class="notice" id="notice" hidden></div>
+
+  <div class="startbar" id="startbar" hidden>
+    <p id="startText"></p>
+    <button class="btn primary" id="startBtn" type="button">Start now</button>
+  </div>
+
+  <nav class="chips" id="chips" aria-label="Filter by project"></nav>
+
+  <details class="block" id="compose">
+    <summary>New task</summary>
+    <form class="inner form" id="newForm" autocomplete="off">
+      <div class="row">
+        <label class="field"><span>Project</span><select id="newProject" required></select></label>
+        <label class="field"><span>Priority</span>
+          <select id="newPriority"><option value="2">Normal</option><option value="1">High</option><option value="3">Low</option></select>
+        </label>
+      </div>
+      <label class="field"><span>Task</span><input type="text" id="newTitle" maxlength="140" placeholder="Short name, for example: Draft the launch email" required></label>
+      <label class="field"><span>What done looks like</span><textarea id="newBrief" maxlength="6000" placeholder="What you want back, what to build on, anything to avoid."></textarea></label>
+      <div class="actions">
+        <button class="btn primary" type="submit" id="newReady">Add to queue</button>
+        <button class="btn" type="button" id="newDraft">Save as draft</button>
+      </div>
+    </form>
+  </details>
+
+  <section class="lane" data-lane="inbox" aria-labelledby="h-inbox">
+    <div class="lane-head"><span class="dot"></span><h2 id="h-inbox">Needs you</h2><span class="count" id="n-inbox"></span></div>
+    <div class="list" id="l-inbox"></div>
+  </section>
+
+  <section class="lane" data-lane="working" aria-labelledby="h-working">
+    <div class="lane-head"><span class="dot"></span><h2 id="h-working">Working</h2><span class="count" id="n-working"></span></div>
+    <div class="list" id="l-working"></div>
+  </section>
+
+  <section class="lane" data-lane="ready" aria-labelledby="h-ready">
+    <div class="lane-head"><span class="dot"></span><h2 id="h-ready">Ready to start</h2><span class="count" id="n-ready"></span></div>
+    <div class="list" id="l-ready"></div>
+  </section>
+
+  <section class="lane" data-lane="done" aria-labelledby="h-done">
+    <div class="lane-head"><span class="dot"></span><h2 id="h-done">Done</h2><span class="count" id="n-done"></span></div>
+    <div class="list" id="l-done"></div>
+  </section>
+
+  <section class="lane" data-lane="projects" aria-labelledby="h-projects">
+    <div class="lane-head"><span class="dot"></span><h2 id="h-projects">Projects</h2><span class="count" id="n-projects"></span></div>
+    <div class="list" id="l-projects"></div>
+    <details class="block" id="addProject">
+      <summary>Add a project</summary>
+      <form class="inner form" id="projForm" autocomplete="off">
+        <label class="field"><span>Name</span><input type="text" id="pName" maxlength="80" required></label>
+        <label class="field"><span>GitHub repository (owner/name). Leave empty if it has none.</span><input type="text" id="pRepo" maxlength="140" placeholder="owner/name"></label>
+        <label class="field"><span>What this project is for</span><textarea id="pGoal" maxlength="3000"></textarea></label>
+        <label class="field"><span>Your rules for it (what workers must never do)</span><textarea id="pRules" maxlength="3000"></textarea></label>
+        <div class="actions"><button class="btn primary" type="submit">Add project</button></div>
+      </form>
+    </details>
+  </section>
+
+  <section class="lane" data-lane="log" aria-labelledby="h-log">
+    <div class="lane-head"><span class="dot"></span><h2 id="h-log">Activity today</h2></div>
+    <div class="card" id="l-log"><p class="empty">No worker activity yet today.</p></div>
+  </section>
+
+  <footer class="how">
+<p><b>How this works.</b> Each project has one standing cloud worker with that project's files and your rules in front of it. Cards you add or approve go to Ready and the worker is woken. When it finishes or has a question, the card comes back to Needs you.</p>
+    <p>Nothing runs that you did not write or approve. Suggestions wait as proposals until you approve them.</p>
+  </footer>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden><div id="toastText"></div></div>
+
+<script>
+(() => {
+  "use strict";
+
+  // ---------- small helpers ----------
+  const $ = (sel, root) => (root || document).querySelector(sel);
+  function el(tag, props, ...kids) {
+    const n = document.createElement(tag);
+    if (props) for (const [k, v] of Object.entries(props)) {
+      if (v == null || v === false) continue;
+      if (k === "class") n.className = v;
+      else if (k === "text") n.textContent = v;
+      else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+      else if (k === "hidden" || k === "disabled" || k === "required") n[k] = !!v;
+      else n.setAttribute(k, v);
+    }
+    for (const kid of kids.flat()) if (kid != null && kid !== false) n.append(kid);
+    return n;
+  }
+  const str = (v) => (typeof v === "string" ? v : v == null ? "" : String(v));
+  const nowIso = () => new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
+  const todayUtc = () => new Date().toISOString().slice(0, 10);
+  function newId() {
+    const rand = Math.floor(Math.random() * 36 ** 4).toString(36).padStart(4, "0");
+    return "c-" + Date.now().toString(36) + "-" + rand;
+  }
+  function slugify(name) {
+    return str(name).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48);
+  }
+  function ago(iso) {
+    const t = Date.parse(str(iso));
+    if (!Number.isFinite(t)) return "";
+    const s = Math.max(0, (Date.now() - t) / 1000);
+    if (s < 90) return "just now";
+    if (s < 3600) return Math.round(s / 60) + " min ago";
+    if (s < 86400) return Math.round(s / 3600) + " h ago";
+    if (s < 86400 * 14) return Math.round(s / 86400) + " d ago";
+    return new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  }
+  const clock = (iso) => {
+    const t = Date.parse(str(iso));
+    return Number.isFinite(t) ? new Date(t).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) : "";
+  };
+  const isHttps = (u) => /^https:\/\/[^\s]+$/i.test(str(u));
+
+  // ---------- state ----------
+  const state = {
+    db: null, mcp: null,
+    cards: new Map(),      // id -> DocumentSnapshot
+    projects: new Map(),   // slug -> DocumentSnapshot
+    config: null, log: null,
+    got: { cards: false, projects: false },
+    filter: "all",
+    busy: new Set(),       // ids with a write in flight
+    ui: { reply: {}, replyOpen: new Set(), edit: {}, more: new Set(), projEdit: {}, notesOpen: new Set(), noteDraft: {}, noteDel: "", howOpen: new Set() },
+    notes: {},             // slug -> [{id, d}] once loaded
+    notesVer: {},          // slug -> bumps when that list changes
+    firedAt: {},           // slug -> time the worker was last woken from this page
+    startTimers: {},       // slug -> pending coalesced wake
+    dead: false,
+  };
+  const STALE_MS = 6 * 3600e3;
+  const STATUS = {
+    "needs-you": ["Needs you", "need"], blocked: ["Blocked", "bad"], proposed: ["Proposal", "idea"],
+    working: ["Working", "work"], ready: ["Ready", ""], done: ["Done", "ok"], archived: ["Archived", ""],
+  };
+  const KIND = { digest: "Summary of earlier work", plan: "Planning" };
+
+  // ---------- toast ----------
+  let toastTimer = 0;
+  function toast(msg, bad) {
+    const box = $("#toast");
+    $("#toastText").textContent = msg;
+    box.className = "toast" + (bad ? " bad" : "");
+    box.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { box.hidden = true; }, bad ? 9000 : 5000);
+  }
+  function dbMessage(e) {
+    const code = e && e.code;
+    if (code === "invalid_argument") return "The board refused that change. Only the board's owner can edit it.";
+    if (code === "quota_exceeded") return "The board is full. Archive old cards, then try again.";
+    if (code === "resource_exhausted") return "Too many changes at once. Wait a moment and try again.";
+    if (code === "revoked" || code === "not_granted") return "This page lost access to the board. Reload it.";
+    return "Could not save that just now. Try again.";
+  }
+
+  // ---------- writes ----------
+  async function guarded(key, fn) {
+    if (state.busy.has(key)) return false;
+    state.busy.add(key); schedule();
+    try { await fn(); return true; }
+    catch (e) { toast(dbMessage(e), true); return false; }
+    finally { state.busy.delete(key); schedule(); }
+  }
+  function cardData(id) { const s = state.cards.get(id); return s && s.exists ? s.data() : null; }
+  function withHistory(card, event, note) {
+    const h = Array.isArray(card && card.history) ? card.history.slice(-19) : [];
+    const entry = { at: nowIso(), by: "you", event };
+    if (note) entry.note = str(note).slice(0, 300);
+    h.push(entry);
+    return h;
+  }
+  function patchCard(id, patch, event, note) {
+    return guarded(id, async () => {
+      const card = cardData(id);
+      if (!card) throw { code: "invalid_argument" };
+      await state.db.doc("cards/" + id).update({ ...patch, updated_at: nowIso(), history: withHistory(card, event, note) });
+    });
+  }
+  function createCard(fields) {
+    const id = newId();
+    const t = nowIso();
+    const doc = {
+      id, kind: "task", priority: 2, created_by: "you", attempts: 0, created_at: t, updated_at: t,
+      history: [{ at: t, by: "you", event: "created" }], ...fields,
+    };
+    return guarded("new", async () => { await state.db.doc("cards/" + id).set(doc); });
+  }
+  async function saveConfig(patch) {
+    const ref = state.db.doc("meta/config");
+    const data = { ...patch, updated_at: nowIso() };
+    if (state.config) await ref.update(data); else await ref.set(data);
+  }
+  function patchProject(slug, patch) {
+    return guarded("p:" + slug, async () => {
+      await state.db.doc("projects/" + slug).update({ ...patch, updated_at: nowIso() });
+    });
+  }
+
+  // ---------- waking workers ----------
+  function mcpMessage(e) {
+    const code = e && e.code;
+    if (code === "server_not_connected" || code === "needs_reauth" || code === "selection_required")
+      return "Claude Code is not connected for this page. Check Connectors in your claude.ai settings, then tap Start now.";
+    if (code === "not_in_manifest" || code === "consent_required" || code === "approval_required")
+      return "This page needs your permission to wake a worker. Tap Start now and choose Allow.";
+    if (code === "blocked_by_policy") return "Your organization does not let pages start scheduled tasks. Open the project's worker session and send it any message to start.";
+    if (code === "tool_error") return "That worker could not be woken. Open its session from the project below, or ask Claude to repair the project's worker.";
+    if (code === "cancelled") return "Cancelled. Nothing was started.";
+    return "Could not reach the worker just now. Tap Start now to try again.";
+  }
+  function projectData(slug) { const s = state.projects.get(slug); return (s && s.data()) || null; }
+  function triggerOf(slug) { const p = projectData(slug); return p ? str(p.trigger_id) : ""; }
+  function readyProjects() {
+    const slugs = new Set();
+    for (const snap of state.cards.values()) {
+      const d = snap.data();
+      if (d && d.status === "ready") { const p = projectData(d.project); if (p && p.status !== "paused") slugs.add(d.project); }
+    }
+    return Array.from(slugs);
+  }
+  // Wakes each project's standing worker. Called only from a tap. Returns how many were woken.
+  async function wake(slugs, quiet) {
+    if (!state.mcp || state.busy.has("start")) return 0;
+    const targets = slugs.filter((s) => triggerOf(s));
+    if (!targets.length) return 0;
+    state.busy.add("start"); schedule();
+    let ok = 0, err = null;
+    try {
+      for (const slug of targets) {
+        try {
+          await state.mcp.callTool("Claude Code Remote", "fire_trigger", { trigger_id: triggerOf(slug) });
+          state.firedAt[slug] = Date.now(); ok++;
+        } catch (e) { err = e; if (e && ["not_in_manifest", "consent_required", "approval_required", "blocked_by_policy", "server_not_connected", "needs_reauth"].includes(e.code)) break; }
+      }
+    } finally { state.busy.delete("start"); schedule(); }
+    if (err) toast(mcpMessage(err), true);
+    else if (ok && !quiet) toast(ok === 1 ? "Worker woken. The card moves to Working in a minute or two." : ok + " workers woken. Cards move to Working in a minute or two.");
+    return ok;
+  }
+  // After a tap that makes a card ready: wake that project's worker, once per burst of taps.
+  function wakeSoon(slug) {
+    if (!state.mcp || !triggerOf(slug) || (state.config && state.config.paused)) return;
+    clearTimeout(state.startTimers[slug]);
+    state.startTimers[slug] = setTimeout(() => { delete state.startTimers[slug]; wake([slug], true); }, 2500);
+  }
+
+  // ---------- keyed list rendering (keeps open forms intact) ----------
+  function syncList(box, items, keyOf, stampOf, build, emptyText) {
+    const have = new Map();
+    for (const node of Array.from(box.children)) {
+      if (node.dataset && node.dataset.key) have.set(node.dataset.key, node); else node.remove();
+    }
+    if (!items.length) {
+      for (const node of have.values()) node.remove();
+      if (emptyText) box.append(el("p", { class: "empty", text: emptyText }));
+      return;
+    }
+    let prev = null;
+    for (const item of items) {
+      const key = keyOf(item), stamp = stampOf(item);
+      let node = have.get(key);
+      if (!node || node._src !== stamp.src || node._flags !== stamp.flags) {
+        const fresh = build(item);
+        fresh.dataset.key = key; fresh._src = stamp.src; fresh._flags = stamp.flags;
+        if (node) node.replaceWith(fresh); else box.append(fresh);
+        node = fresh;
+      }
+      have.delete(key);
+      const want = prev ? prev.nextSibling : box.firstChild;
+      if (want !== node) box.insertBefore(node, want);
+      prev = node;
+    }
+    for (const node of have.values()) node.remove();
+  }
+
+  // ---------- card ----------
+  function projectName(slug) {
+    const s = state.projects.get(slug);
+    const p = s && s.data();
+    return (p && str(p.name)) || str(slug) || "No project";
+  }
+  function cardFlags(id) {
+    return [state.ui.replyOpen.has(id), id in state.ui.edit, state.ui.more.has(id), state.busy.has(id), !!state.mcp].join("|");
+  }
+  function buildCard(item) {
+    const c = item.d, id = item.id, busy = state.busy.has(id);
+    const [label, tone] = STATUS[c.status] || [str(c.status), ""];
+    const when = c.status === "working" ? c.started_at : c.status === "done" ? (c.finished_at || c.updated_at) : (c.updated_at || c.created_at);
+    const node = el("article", { class: "card" });
+    node.append(el("div", { class: "card-meta" },
+      el("span", { class: "tag", text: projectName(c.project) }),
+      el("span", { class: "pill " + tone, text: label }),
+      KIND[c.kind] ? el("span", { class: "pill", text: KIND[c.kind] }) : null,
+      c.priority === 1 ? el("span", { class: "pill need", text: "High priority" }) : null,
+      el("span", { class: "when", text: (c.status === "working" ? "started " : "") + ago(when), title: str(when) })));
+
+    const editing = state.ui.edit[id];
+    if (editing) {
+      node.append(el("label", { class: "field" }, el("span", { text: "Task" }),
+        el("input", { type: "text", id: "et-" + id, maxlength: "140", value: editing.title,
+          oninput: (e) => { editing.title = e.target.value; } })));
+      node.append(el("label", { class: "field" }, el("span", { text: "What done looks like" }),
+        (() => { const t = el("textarea", { id: "eb-" + id, maxlength: "6000", oninput: (e) => { editing.brief = e.target.value; } }); t.value = editing.brief; return t; })()));
+      node.append(el("div", { class: "actions" },
+        el("button", { class: "btn primary", type: "button", text: "Save", disabled: busy, onclick: () => {
+          const title = editing.title.trim();
+          if (!title) { toast("Give the task a name first.", true); return; }
+          const brief = editing.brief.trim();
+          delete state.ui.edit[id];
+          patchCard(id, { title, brief }, "edited");
+        } }),
+        el("button", { class: "btn quiet", type: "button", text: "Cancel", onclick: () => { delete state.ui.edit[id]; schedule(); } })));
+      return node;
+    }
+
+    node.append(el("h3", { text: str(c.title) || "Untitled task" }));
+
+    const showResult = (c.status === "needs-you" || c.status === "done" || c.status === "blocked") && str(c.result);
+    const main = showResult ? str(c.result) : str(c.brief);
+    if (main) {
+      const long = main.length > 420 || main.split("\n").length > 6;
+      const open = state.ui.more.has(id);
+      if (showResult) node.append(el("span", { class: "label", text: "Result" }));
+      node.append(el("p", { class: "body-text" + (long && !open ? " clamp" : ""), text: main }));
+      if (long) node.append(el("div", { class: "actions" }, el("button", { class: "btn quiet", type: "button", text: open ? "Show less" : "Show all",
+        "aria-expanded": String(open), onclick: () => { open ? state.ui.more.delete(id) : state.ui.more.add(id); schedule(); } })));
+    }
+    const startedMs = Date.parse(str(c.started_at));
+    const stale = c.status === "working" && Number.isFinite(startedMs) && Date.now() - startedMs > STALE_MS;
+    if (stale) node.append(el("div", { class: "ask" }, el("span", { class: "label", text: "Running a long time" }),
+      el("p", { class: "body-text", text: "This card has been working for more than six hours. Open the worker session to check on it, or put the card back in the queue." })));
+    if (str(c.question)) {
+      node.append(el("div", { class: "ask" + (c.status === "blocked" ? " bad" : "") },
+        el("span", { class: "label", text: c.status === "blocked" ? "Why it stopped" : "Question for you" }),
+        el("p", { class: "body-text", text: str(c.question) })));
+    }
+    if (str(c.reply) && c.status !== "done") {
+      node.append(el("div", {}, el("span", { class: "label", text: "Your last reply" }), el("p", { class: "body-text muted", text: str(c.reply) })));
+    }
+    const links = [];
+    const proj = projectData(c.project);
+    if (c.status === "working" && proj && isHttps(proj.worker_session_url)) links.push(el("a", { href: proj.worker_session_url, target: "_blank", rel: "noopener", text: "Open worker session" }));
+    for (const l of Array.isArray(c.links) ? c.links.slice(0, 8) : []) {
+      if (l && isHttps(l.url)) links.push(el("a", { href: l.url, target: "_blank", rel: "noopener", text: str(l.label).slice(0, 80) || "Link" }));
+    }
+    if (str(c.branch)) links.push(el("span", { class: "mono muted", text: str(c.branch) }));
+    if (links.length) node.append(el("div", { class: "links" }, links));
+
+    const acts = [];
+    const btn = (text, cls, fn) => el("button", { class: "btn " + cls, type: "button", text, disabled: busy, onclick: fn });
+    const replyToggle = () => { state.ui.replyOpen.has(id) ? state.ui.replyOpen.delete(id) : state.ui.replyOpen.add(id); schedule(); };
+    if (c.status === "needs-you") {
+      acts.push(btn("Accept", "primary", () => patchCard(id, { status: "done", finished_at: c.finished_at || nowIso() }, "accepted")));
+      acts.push(btn(state.ui.replyOpen.has(id) ? "Close reply" : "Reply", "", replyToggle));
+      acts.push(btn("Archive", "quiet", () => patchCard(id, { status: "archived" }, "archived")));
+    } else if (c.status === "proposed") {
+      acts.push(btn(triggerOf(c.project) && state.mcp ? "Approve and start" : "Approve", "primary", () =>
+        patchCard(id, { status: "ready" }, "approved").then((ok) => { if (ok) wakeSoon(c.project); })));
+      acts.push(btn("Edit", "", () => { state.ui.edit[id] = { title: str(c.title), brief: str(c.brief) }; schedule(); }));
+      acts.push(btn("Dismiss", "quiet", () => patchCard(id, { status: "archived" }, "dismissed")));
+    } else if (c.status === "blocked") {
+      acts.push(btn("Try again", "primary", () =>
+        patchCard(id, { status: "ready", attempts: 0, question: "" }, "retried").then((ok) => { if (ok) wakeSoon(c.project); })));
+      acts.push(btn(state.ui.replyOpen.has(id) ? "Close reply" : "Reply", "", replyToggle));
+      acts.push(btn("Archive", "quiet", () => patchCard(id, { status: "archived" }, "archived")));
+    } else if (c.status === "ready") {
+      acts.push(btn("Edit", "", () => { state.ui.edit[id] = { title: str(c.title), brief: str(c.brief) }; schedule(); }));
+      acts.push(btn("Hold", "quiet", () => patchCard(id, { status: "proposed" }, "held")));
+      acts.push(btn("Archive", "quiet", () => patchCard(id, { status: "archived" }, "archived")));
+    } else if (c.status === "working") {
+      if (stale) acts.push(btn("Put back in queue", "", () => patchCard(id, { status: "ready" }, "requeued")));
+    } else if (c.status === "done") {
+      acts.push(btn("Reopen", "quiet", () => patchCard(id, { status: "needs-you" }, "reopened")));
+    }
+    if (acts.length) node.append(el("div", { class: "actions" }, acts));
+
+    if (state.ui.replyOpen.has(id) && (c.status === "needs-you" || c.status === "blocked")) {
+      const ta = el("textarea", { id: "rp-" + id, maxlength: "4000", placeholder: "Your answer or what to change. The worker picks this up on its next run.",
+        oninput: (e) => { state.ui.reply[id] = e.target.value; } });
+      ta.value = state.ui.reply[id] || "";
+      node.append(el("label", { class: "field" }, el("span", { text: "Reply and send back to a worker" }), ta));
+      node.append(el("div", { class: "actions" }, btn("Send back", "primary", () => {
+        const text = str(state.ui.reply[id]).trim();
+        if (!text) { toast("Write your reply first.", true); return; }
+        state.ui.replyOpen.delete(id); delete state.ui.reply[id];
+        patchCard(id, { status: "ready", reply: text, question: "", attempts: 0 }, "replied", text).then((ok) => { if (ok) wakeSoon(c.project); });
+      })));
+    }
+    return node;
+  }
+
+  // ---------- notes: earlier work pasted in by the owner ----------
+  const NOTE_MAX_BYTES = 230000;
+  const HANDOFF_PROMPT = [
+    "I am moving this project's working memory to another system so that other Claude sessions can continue the work. Write a complete hand-off document for this project.",
+    "",
+    "First go through every past chat in this project: list them in batches from oldest to newest and read each one, rather than relying on a few searches. Also use the project's instructions, its knowledge files and your project memory.",
+    "",
+    "Then write, in plain Markdown:",
+    "1. What this project is and what I am trying to achieve.",
+    "2. Where everything lives: files, links, tools, and accounts by name only (no passwords or keys).",
+    "3. What has been done, in order, with dates where you have them.",
+    "4. Decisions made and why, including options I rejected.",
+    "5. What is unfinished or open, and what was waiting on me.",
+    "6. What you would do next, in priority order.",
+    "7. My preferences and rules for this project, including things never to do.",
+    "8. Every chat you read (title and date) and every knowledge file, so I can see what was covered. Say plainly what you could not read.",
+    "",
+    "Be specific and complete rather than brief. It is fine if this is long. Do not invent anything: where you are unsure, say so.",
+  ].join("\n");
+  async function loadNotes(slug) {
+    try {
+      const snap = await state.db.collection("projects/" + slug + "/notes").get();
+      state.notes[slug] = snap.docs.map((d) => ({ id: d.id, d: d.data() || {} }))
+        .sort((a, b) => (str(a.d.created_at) < str(b.d.created_at) ? 1 : -1));
+    } catch (e) { state.notes[slug] = state.notes[slug] || []; toast(dbMessage(e), true); }
+    state.notesVer[slug] = (state.notesVer[slug] || 0) + 1;
+    schedule();
+  }
+  function stampNotes(slug) {
+    const list = state.notes[slug] || [];
+    return state.db.doc("projects/" + slug).update({ notes_count: list.length, notes_updated_at: nowIso(), updated_at: nowIso() });
+  }
+  function saveNote(slug) {
+    const draft = state.ui.noteDraft[slug] || {};
+    const text = str(draft.text).trim(), title = str(draft.title).trim() || "Hand-off";
+    if (!text) { toast("Paste or write the note first.", true); return; }
+    if (new Blob([text]).size > NOTE_MAX_BYTES) { toast("That is too long for one note. Split it into two and save each.", true); return; }
+    const id = "n-" + Date.now().toString(36), t = nowIso();
+    guarded("p:" + slug, async () => {
+      await state.db.doc("projects/" + slug + "/notes/" + id).set({ id, title: title.slice(0, 120), text, chars: text.length, created_at: t, updated_at: t });
+      delete state.ui.noteDraft[slug];
+      await loadNotes(slug);
+      await stampNotes(slug);
+      toast("Note saved. The worker reads it before its next card.");
+    });
+  }
+  function deleteNote(slug, id) {
+    if (state.ui.noteDel !== id) { state.ui.noteDel = id; state.notesVer[slug] = (state.notesVer[slug] || 0) + 1; schedule(); return; }
+    state.ui.noteDel = "";
+    guarded("p:" + slug, async () => {
+      await state.db.doc("projects/" + slug + "/notes/" + id).delete();
+      await loadNotes(slug);
+      await stampNotes(slug);
+    });
+  }
+  async function copyText(text, boxId) {
+    try { await navigator.clipboard.writeText(text); toast("Copied."); }
+    catch (e) {
+      const box = document.getElementById(boxId);
+      if (box) { const r = document.createRange(); r.selectNodeContents(box); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); }
+      toast("Select the text and copy it.");
+    }
+  }
+  function buildNotesPanel(slug, busy) {
+    const panel = el("div", { class: "panel" });
+    const how = state.ui.howOpen.has(slug);
+    panel.append(el("p", { text: "Paste what a worker should know about your earlier work here: a hand-off from your Claude project, a plan, a summary. The worker reads these notes before each card." }));
+    panel.append(el("div", { class: "actions" }, el("button", { class: "btn", type: "button", "aria-expanded": String(how),
+      text: how ? "Hide the hand-off prompt" : "How to get a hand-off from a Claude project",
+      onclick: () => { how ? state.ui.howOpen.delete(slug) : state.ui.howOpen.add(slug); state.notesVer[slug] = (state.notesVer[slug] || 0) + 1; schedule(); } })));
+    if (how) {
+      panel.append(el("p", { class: "muted", text: "Open that project in Claude, start a new chat inside it, and send this. Copy the answer and save it below as a note." }));
+      panel.append(el("div", { class: "copybox", id: "hp-" + slug, text: HANDOFF_PROMPT }));
+      panel.append(el("div", { class: "actions" }, el("button", { class: "btn", type: "button", text: "Copy the prompt", onclick: () => copyText(HANDOFF_PROMPT, "hp-" + slug) })));
+    }
+    const list = state.notes[slug];
+    if (!list) panel.append(el("p", { class: "muted", text: "Loading notes…" }));
+    else for (const n of list) {
+      const text = str(n.d.text);
+      panel.append(el("div", { class: "note" },
+        el("div", { class: "note-head" }, el("b", { text: str(n.d.title) || "Note" }),
+          el("span", { class: "mono muted", text: Math.max(1, Math.round(text.length / 1000)) + "k characters · " + ago(n.d.created_at) })),
+        el("p", { class: "body-text muted", text: text.slice(0, 220) + (text.length > 220 ? "…" : "") }),
+        el("div", { class: "actions" }, el("button", { class: "btn quiet", type: "button", disabled: busy,
+          text: state.ui.noteDel === n.id ? "Tap again to delete" : "Delete", onclick: () => deleteNote(slug, n.id) }))));
+    }
+    const draft = state.ui.noteDraft[slug] || (state.ui.noteDraft[slug] = { title: "", text: "" });
+    const ta = el("textarea", { id: "nt-" + slug, placeholder: "Paste the hand-off or summary here.", oninput: (e) => { draft.text = e.target.value; } });
+    ta.value = draft.text;
+    panel.append(el("div", { class: "form" },
+      el("label", { class: "field" }, el("span", { text: "Title" }),
+        el("input", { type: "text", id: "nn-" + slug, maxlength: "120", value: draft.title, placeholder: "For example: Hand-off from my Claude project", oninput: (e) => { draft.title = e.target.value; } })),
+      el("label", { class: "field" }, el("span", { text: "Note" }), ta),
+      el("div", { class: "actions" }, el("button", { class: "btn primary", type: "button", text: "Save note", disabled: busy, onclick: () => saveNote(slug) }))));
+    return panel;
+  }
+
+  // ---------- project ----------
+  function projFlags(slug, counts) {
+    return [slug in state.ui.projEdit, state.busy.has("p:" + slug), counts, state.ui.notesOpen.has(slug), state.notesVer[slug] || 0, !!state.mcp].join("|");
+  }
+  function buildProject(item) {
+    const p = item.d, slug = item.id, busy = state.busy.has("p:" + slug);
+    const node = el("article", { class: "project" });
+    const paused = p.status === "paused";
+    node.append(el("div", { class: "project-head" },
+      el("h3", { text: str(p.name) || slug }),
+      el("span", { class: "pill " + (paused ? "" : "ok"), text: paused ? "Paused" : "Active" }),
+      p.autonomy === "propose" ? el("span", { class: "pill idea", text: "Suggests next tasks" }) : null));
+
+    const editing = state.ui.projEdit[slug];
+    if (editing) {
+      const bind = (key) => (e) => { editing[key] = e.target.value; };
+      const area = (id, key) => { const t = el("textarea", { id, maxlength: "3000", oninput: bind(key) }); t.value = editing[key]; return t; };
+      const pick = (id, key, opts) => { const s = el("select", { id, onchange: bind(key) }, opts.map(([v, t]) => el("option", { value: v, text: t }))); s.value = editing[key]; return s; };
+      node.append(el("div", { class: "form" },
+        el("label", { class: "field" }, el("span", { text: "What this project is for" }), area("pg-" + slug, "goal")),
+        el("label", { class: "field" }, el("span", { text: "Your rules for it" }), area("pr-" + slug, "guardrails")),
+        el("div", { class: "row" },
+          el("label", { class: "field" }, el("span", { text: "GitHub repository (owner/name)" }),
+            el("input", { type: "text", id: "pp-" + slug, maxlength: "140", value: editing.repo, oninput: bind("repo") })),
+          el("label", { class: "field" }, el("span", { text: "Earlier-work folder in the hub" }),
+            el("input", { type: "text", id: "pc-" + slug, maxlength: "200", value: editing.context_path, oninput: bind("context_path") }))),
+        el("div", { class: "row" },
+          el("label", { class: "field" }, el("span", { text: "How work is delivered" }),
+            pick("pd-" + slug, "delivery", [["branch", "A branch for you to review"], ["main", "Straight to the main branch"]])),
+          el("label", { class: "field" }, el("span", { text: "Worker model" }),
+            pick("pm-" + slug, "model", [["", "Account default"], ["haiku", "Haiku (fastest, cheapest)"], ["sonnet", "Sonnet"], ["opus", "Opus (most capable)"]]))),
+        el("div", { class: "actions" },
+          el("button", { class: "btn primary", type: "button", text: "Save", disabled: busy, onclick: () => {
+            const repo = editing.repo.trim().replace(/^https:\/\/github\.com\//i, "").replace(/\.git$/i, "").replace(/\/+$/, "");
+            if (repo && !/^[\w.-]+\/[\w.-]+$/.test(repo)) { toast("Write the repository as owner/name.", true); return; }
+            const patch = { goal: editing.goal.trim(), guardrails: editing.guardrails.trim(), repo, context_path: editing.context_path.trim().replace(/^\/+|\/+$/g, ""),
+              delivery: editing.delivery === "main" ? "main" : "branch", model: editing.model };
+            delete state.ui.projEdit[slug];
+            patchProject(slug, patch);
+          } }),
+          el("button", { class: "btn quiet", type: "button", text: "Cancel", onclick: () => { delete state.ui.projEdit[slug]; schedule(); } }))));
+      return node;
+    }
+
+    if (str(p.setup_note)) node.append(el("div", { class: "ask" }, el("span", { class: "label", text: "Still to set up" }), el("p", { class: "body-text", text: str(p.setup_note) })));
+    node.append(el("p", { class: "body-text" + (str(p.state) ? "" : " muted"), text: str(p.state) || "No summary of where this stands yet." }));
+    const kv = el("dl", { class: "kv" });
+    const add = (k, v, mono) => { if (str(v)) kv.append(el("dt", { text: k }), el("dd", { class: mono ? "mono" : "", text: str(v) })); };
+    add("Goal", p.goal); add("Rules", p.guardrails); add("Repository", p.repo, true); add("Earlier work", p.context_path, true);
+    add("Cards", item.counts);
+    if (kv.children.length) node.append(kv);
+    if (isHttps(p.worker_session_url)) node.append(el("div", { class: "links" },
+      el("a", { href: p.worker_session_url, target: "_blank", rel: "noopener", text: "Open this project's worker session" })));
+    else if (!str(p.setup_note)) node.append(el("p", { class: "muted", text: "No worker session yet. Ask Claude to set up a Command Center worker for this project." }));
+
+    const btn = (text, cls, fn) => el("button", { class: "btn " + cls, type: "button", text, disabled: busy, onclick: fn });
+    const notesOpen = state.ui.notesOpen.has(slug);
+    const count = Number(p.notes_count) || 0;
+    node.append(el("div", { class: "actions" },
+      el("button", { class: "btn", type: "button", "aria-expanded": String(notesOpen),
+        text: notesOpen ? "Close earlier-work notes" : count ? "Earlier-work notes (" + count + ")" : "Add earlier work for the worker to read",
+        onclick: () => {
+          if (notesOpen) state.ui.notesOpen.delete(slug);
+          else { state.ui.notesOpen.add(slug); if (!state.notes[slug]) loadNotes(slug); }
+          schedule();
+        } })));
+    if (notesOpen) node.append(buildNotesPanel(slug, busy));
+    const acts = [];
+    if (str(p.context_path)) acts.push(btn("Summarize earlier work", "", () => createCard({
+      project: slug, kind: "digest", status: "ready", title: "Summarize earlier work",
+      brief: "Read everything in this project's earlier-work folder and write its STATE.md, then update the project's summary on the board.",
+    }).then((ok) => { if (ok) { toast("Added to the queue."); wakeSoon(slug); } })));
+    acts.push(btn("Suggest next tasks once", "", () => createCard({
+      project: slug, kind: "plan", status: "ready", priority: 3, title: "Propose next steps",
+      brief: "Read the project's state and earlier work, then propose up to five next cards.",
+    }).then((ok) => { if (ok) { toast("Added to the queue."); wakeSoon(slug); } })));
+    acts.push(btn(p.autonomy === "propose" ? "Stop suggesting" : "Keep suggesting", "", () => patchProject(slug, { autonomy: p.autonomy === "propose" ? "manual" : "propose" })));
+    acts.push(btn("Edit", "", () => {
+      state.ui.projEdit[slug] = { goal: str(p.goal), guardrails: str(p.guardrails), repo: str(p.repo), context_path: str(p.context_path),
+        delivery: p.delivery === "main" ? "main" : "branch", model: ["haiku", "sonnet", "opus"].includes(p.model) ? p.model : "" };
+      schedule();
+    }));
+    acts.push(btn(paused ? "Resume" : "Pause", "quiet", () => patchProject(slug, { status: paused ? "active" : "paused" })));
+    node.append(el("div", { class: "actions" }, acts));
+    return node;
+  }
+
+  // ---------- render ----------
+  let queued = false;
+  function schedule() { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; render(); }); } }
+
+  function render() {
+    const ready = state.got.cards && state.got.projects;
+    const projects = [];
+    for (const [slug, snap] of state.projects) { const d = snap.data(); if (d) projects.push({ id: slug, snap, d }); }
+    projects.sort((a, b) => (Number(a.d.order) || 50) - (Number(b.d.order) || 50) || str(a.d.name).localeCompare(str(b.d.name)));
+
+    const all = [];
+    for (const [id, snap] of state.cards) { const d = snap.data(); if (d && typeof d.status === "string") all.push({ id, snap, d }); }
+    if (state.filter !== "all" && !state.projects.has(state.filter)) state.filter = "all";
+    const shown = all.filter((c) => state.filter === "all" || c.d.project === state.filter);
+    const by = (key, dir) => (a, b) => (str(a.d[key]) < str(b.d[key]) ? -1 : str(a.d[key]) > str(b.d[key]) ? 1 : 0) * dir;
+    const rank = { "needs-you": 0, blocked: 1, proposed: 2 };
+    const inbox = shown.filter((c) => c.d.status in rank).sort((a, b) => rank[a.d.status] - rank[b.d.status] || by("updated_at", -1)(a, b));
+    const working = shown.filter((c) => c.d.status === "working").sort(by("started_at", 1));
+    const queue = shown.filter((c) => c.d.status === "ready").sort((a, b) => (Number(a.d.priority) || 2) - (Number(b.d.priority) || 2) || by("created_at", 1)(a, b));
+    const doneAll = shown.filter((c) => c.d.status === "done").sort(by("updated_at", -1));
+    const done = doneAll.slice(0, 15);
+
+    // header pulse
+    const pulse = $("#pulse");
+    const paused = !!(state.config && state.config.paused);
+    const readyAll = all.filter((c) => c.d.status === "ready").length;
+    pulse.textContent = "";
+    if (!ready) pulse.textContent = state.dead ? "The board's data is not available here." : "Loading your board…";
+    else {
+      const needs = all.filter((c) => c.d.status === "needs-you" || c.d.status === "blocked").length;
+      const run = all.filter((c) => c.d.status === "working").length;
+      pulse.append(el("b", { text: needs ? needs + (needs === 1 ? " card needs you" : " cards need you") : "Nothing needs you" }),
+        document.createTextNode(" · " + run + " working · " + readyAll + " ready" + (paused ? " · all work is paused" : "")));
+    }
+    const pauseBtn = $("#pauseBtn");
+    pauseBtn.hidden = !ready;
+    pauseBtn.textContent = paused ? "Resume all" : "Pause all";
+    pauseBtn.disabled = state.busy.has("pause");
+
+    // start bar
+    const bar = $("#startbar");
+    const waiting = readyProjects();
+    bar.hidden = !(ready && waiting.length > 0 && !paused);
+    if (!bar.hidden) {
+      const fireable = waiting.filter((s) => triggerOf(s));
+      const canFire = !!state.mcp && fireable.length > 0;
+      const fresh = fireable.length > 0 && fireable.every((s) => Date.now() - (state.firedAt[s] || 0) < 120e3);
+      const missing = waiting.length - fireable.length;
+      $("#startText").textContent = readyAll + (readyAll === 1 ? " card is" : " cards are") + " ready. " +
+        (fresh ? "The workers have been woken." :
+          canFire ? "Start now wakes each project's worker." :
+          fireable.length ? "To start, open the project's worker session below and send it any message." :
+          "These projects have no worker session yet.") +
+        (missing > 0 && fireable.length ? " " + missing + (missing === 1 ? " project has" : " projects have") + " no worker yet." : "");
+      const sb = $("#startBtn");
+      sb.hidden = !canFire;
+      sb.disabled = state.busy.has("start") || fresh;
+      sb.textContent = state.busy.has("start") ? "Starting…" : "Start now";
+    }
+
+    // chips
+    const chips = $("#chips");
+    chips.hidden = !ready || projects.length < 2;
+    if (!chips.hidden) {
+      const open = (slug) => all.filter((c) => c.d.project === slug && ["needs-you", "blocked", "proposed", "working", "ready"].includes(c.d.status)).length;
+      const defs = [{ id: "all", name: "All", n: all.filter((c) => !["done", "archived"].includes(c.d.status)).length }]
+        .concat(projects.map((p) => ({ id: p.id, name: str(p.d.name) || p.id, n: open(p.id) })));
+      syncList(chips, defs, (d) => d.id, (d) => ({ src: d.name + "|" + d.n, flags: String(state.filter === d.id) }), (d) =>
+        el("button", { class: "chip", type: "button", "aria-pressed": String(state.filter === d.id), onclick: () => { state.filter = d.id; schedule(); } },
+          d.name, el("span", { class: "n", text: String(d.n) })));
+    }
+
+    // new-task project list
+    const sel = $("#newProject");
+    const active = projects.filter((p) => p.d.status !== "paused");
+    const sig = active.map((p) => p.id + ":" + str(p.d.name)).join("|");
+    if (sel.dataset.sig !== sig) {
+      const keep = sel.value;
+      sel.textContent = "";
+      for (const p of active) sel.append(el("option", { value: p.id, text: str(p.d.name) || p.id }));
+      if (active.some((p) => p.id === keep)) sel.value = keep;
+      sel.dataset.sig = sig;
+    }
+    $("#compose").hidden = !ready || !active.length;
+    $("#newReady").disabled = $("#newDraft").disabled = state.busy.has("new");
+
+    // lanes
+    const stamp = (c) => ({ src: c.snap, flags: cardFlags(c.id) + "|" + projectName(c.d.project) });
+    const lane = (name, items, empty) => {
+      $("#n-" + name).textContent = ready ? String(items.length) : "";
+      syncList($("#l-" + name), ready ? items : [], (c) => c.id, stamp, buildCard, ready ? empty : "");
+    };
+    lane("inbox", inbox, "Nothing needs you right now. Finished work, questions and proposals show up here.");
+    lane("working", working, "No workers are running.");
+    lane("ready", queue, "The queue is empty. Add a task above, or approve a proposal.");
+    lane("done", done, "Accepted work is listed here.");
+    if (ready && doneAll.length > done.length) $("#n-done").textContent = done.length + " of " + doneAll.length;
+
+    // projects
+    $("#n-projects").textContent = ready ? String(projects.length) : "";
+    const withCounts = projects.map((p) => {
+      const mine = all.filter((c) => c.d.project === p.id);
+      const n = (s) => mine.filter((c) => c.d.status === s).length;
+      const parts = [[n("needs-you") + n("blocked"), "need you"], [n("working"), "working"], [n("ready"), "ready"], [n("proposed"), "proposed"], [n("done"), "done"]]
+        .filter(([k]) => k > 0).map(([k, t]) => k + " " + t);
+      return { ...p, counts: parts.join(", ") };
+    });
+    syncList($("#l-projects"), ready ? withCounts : [], (p) => p.id, (p) => ({ src: p.snap, flags: projFlags(p.id, p.counts) }), buildProject,
+      ready ? "No projects yet. Add your first one below: its name, where its files live, and what it is for." : "");
+    $("#addProject").hidden = !ready;
+
+    // log
+    const logBox = $("#l-log");
+    const entries = state.log && Array.isArray(state.log.entries) ? state.log.entries.slice(-10).reverse() : [];
+    const logSig = entries.map((e) => str(e && e.at) + str(e && e.msg)).join("|");
+    if (logBox.dataset.sig !== logSig) {
+      logBox.dataset.sig = logSig;
+      logBox.textContent = "";
+      if (!entries.length) logBox.append(el("p", { class: "empty", text: "No worker activity yet today." }));
+      for (const e of entries) logBox.append(el("div", { class: "logline" }, el("time", { text: clock(e && e.at) }), el("span", { text: str(e && e.msg) })));
+    }
+  }
+
+  // ---------- forms ----------
+  function submitTask(status) {
+    const project = $("#newProject").value, title = $("#newTitle").value.trim(), brief = $("#newBrief").value.trim();
+    if (!project) { toast("Pick a project first.", true); return; }
+    if (!title) { toast("Give the task a name first.", true); $("#newTitle").focus(); return; }
+    createCard({ project, title, brief, status, priority: Number($("#newPriority").value) || 2 }).then((ok) => {
+      if (!ok) return;
+      $("#newTitle").value = ""; $("#newBrief").value = "";
+      toast(status === "ready" ? "Added to the queue." : "Saved as a draft under Needs you.");
+      if (status === "ready") wakeSoon(project);
+    });
+  }
+  $("#newForm").addEventListener("submit", (e) => { e.preventDefault(); submitTask("ready"); });
+  $("#newDraft").addEventListener("click", () => submitTask("proposed"));
+  $("#projForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = $("#pName").value.trim();
+    let slug = slugify(name);
+    if (!name || !slug) { toast("Give the project a name with letters or digits.", true); return; }
+    const repo = $("#pRepo").value.trim().replace(/^https:\/\/github\.com\//i, "").replace(/\.git$/i, "").replace(/\/+$/, "");
+    if (repo && !/^[\w.-]+\/[\w.-]+$/.test(repo)) { toast("Write the repository as owner/name.", true); return; }
+    let n = 2; const base = slug;
+    while (state.projects.has(slug)) slug = base + "-" + n++;
+    const t = nowIso();
+    const doc = { slug, name, status: "active", repo, delivery: "branch", context_path: "", goal: $("#pGoal").value.trim(),
+      guardrails: $("#pRules").value.trim(), state: "", autonomy: "manual", model: "", setup_note: "",
+      trigger_id: "", worker_session_id: "", worker_session_url: "", notes_count: 0, order: 50, created_at: t, updated_at: t };
+    guarded("p:" + slug, async () => {
+      await state.db.doc("projects/" + slug).set(doc);
+      for (const id of ["pName", "pRepo", "pGoal", "pRules"]) $("#" + id).value = "";
+      $("#addProject").open = false;
+      toast("Project added. Ask Claude to set up its worker session.");
+    });
+  });
+  $("#pauseBtn").addEventListener("click", () => {
+    const next = !(state.config && state.config.paused);
+    guarded("pause", () => saveConfig({ paused: next }));
+  });
+  $("#startBtn").addEventListener("click", () => wake(readyProjects(), false));
+
+  // ---------- boot ----------
+  async function boot() {
+    render();
+    const notice = $("#notice");
+    const say = (text) => { state.noticeText = text; notice.hidden = !text; notice.className = "notice"; notice.textContent = text || ""; };
+    const slow = setTimeout(() => { if (!(state.got.cards && state.got.projects)) say("The board's data has not answered yet. Still trying."); }, 10000);
+    const settle = () => { if (state.got.cards && state.got.projects) { clearTimeout(slow); if (state.noticeText) say(""); } };
+    const fail = (e) => { clearTimeout(slow); state.dead = true; say(dbMessage(e)); schedule(); };
+
+    const use = window.claude && typeof window.claude.use === "function" ? (n) => window.claude.use(n).catch(() => null) : () => Promise.resolve(null);
+    const db = await use("db");
+    if (!db) {
+      clearTimeout(slow); state.dead = true;
+      say("This board keeps its data in your Claude account. Open it in claude.ai while signed in as its owner.");
+      schedule(); return;
+    }
+    state.db = db;
+    db.collection("cards").onSnapshot((snap) => {
+      state.cards = new Map(snap.docs.map((d) => [d.id, d])); state.got.cards = true; settle(); schedule();
+    }, fail);
+    db.collection("projects").onSnapshot((snap) => {
+      state.projects = new Map(snap.docs.map((d) => [d.id, d])); state.got.projects = true; settle(); schedule();
+    }, fail);
+    db.doc("meta/config").onSnapshot((s) => { state.config = s.exists ? s.data() : null; schedule(); }, () => {});
+    db.doc("log/" + todayUtc()).onSnapshot((s) => { state.log = s.exists ? s.data() : null; schedule(); }, () => {});
+    use("mcp").then((m) => { state.mcp = m; schedule(); });
+    setInterval(() => { for (const n of document.querySelectorAll("[data-key]")) n._flags = null; schedule(); }, 60000);
+  }
+  boot();
+})();
+</script>
